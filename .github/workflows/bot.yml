@@ -1,0 +1,48 @@
+name: Savage Bhai Telegram Bot
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Har 6 ghante me run hoga (UTC time). Har run ~5h55m chalta hai.
+    - cron: "0 */6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  # Naya run tab tak wait karega jab tak purana khatam na ho — overlap me 409 nahi aayega
+  group: savage-bhai-bot
+  cancel-in-progress: false
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 359
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run bot (max 5h55m, graceful exit)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ALLOWED_GROUP_ID: ${{ secrets.ALLOWED_GROUP_ID }}
+          GEMINI_MODEL: gemini-3.5-flash
+        run: |
+          set +e
+          timeout --signal=INT --kill-after=30s 21300 python bot.py
+          code=$?
+          if [ "$code" -eq 124 ] || [ "$code" -eq 130 ]; then
+            echo "Bot gracefully stopped after max duration."
+            exit 0
+          fi
+          exit "$code"
