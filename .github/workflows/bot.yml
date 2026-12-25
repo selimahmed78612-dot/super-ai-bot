@@ -41,7 +41,9 @@ jobs:
           set +e
           timeout --signal=INT --kill-after=30s 21300 python bot.py
           code=$?
-          if [ "$code" -eq 124 ] || [ "$code" -eq 130 ]; then
+          # timeout exits 124 normally, 130 on SIGINT, 137/143 if the process
+          # stopped on the signal or was force-killed during graceful shutdown.
+          if [ "$code" -eq 0 ] || [ "$code" -eq 124 ] || [ "$code" -eq 130 ] || [ "$code" -eq 137 ] || [ "$code" -eq 143 ]; then
             echo "Bot gracefully stopped after max duration."
             exit 0
           fi
